@@ -28,7 +28,7 @@ class AppState:
     filename_text_tag: str
     status_text_tag: str
     # Color picker state
-    selected_color: tuple[int, int, int] | None = None
+    selected_color: tuple[int, int, int] | None = (163, 163, 163)
     current_image_data: np.ndarray | None = None
     current_image_width: int = 0
     current_image_height: int = 0
@@ -42,3 +42,9 @@ class AppState:
     preview_rect_tag: str = "preview_rect"
     areas_list_tag: str = "areas_list"
     area_overlay_tags: list[str] = field(default_factory=list)
+    # Analysis mode state
+    analysis_mode_enabled: bool = True
+    analysis_checkbox_tag: str = "analysis_checkbox"
+    analysis_overlay_tags: list[str] = field(default_factory=list)
+    area_mark_counts: dict[str, int] = field(default_factory=dict)
+    color_tolerance: int = 30  # HSV tolerance for color matching

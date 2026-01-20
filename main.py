@@ -5,6 +5,7 @@ import sys
 
 import dearpygui.dearpygui as dpg
 
+from analysis import run_analysis
 from image_repository import ImageRepository
 from models import AppState
 from named_areas import (
@@ -24,14 +25,20 @@ from ui_helpers import (
 def build_ui(app_state: AppState) -> None:
     """Create Dear PyGui windows and widgets."""
 
+    def on_image_loaded_callback(state: AppState) -> None:
+        """Called after image loads - redraws areas and runs analysis if enabled."""
+        redraw_area_overlays(state)
+        if state.analysis_mode_enabled:
+            run_analysis(state)
+
     def on_slider_change(sender: int, app_data: int, user_data: AppState) -> None:
         user_data.repo.set_index(int(app_data))
-        show_image_at_current_index(user_data, on_image_loaded=redraw_area_overlays)
+        show_image_at_current_index(user_data, on_image_loaded=on_image_loaded_callback)
 
     def on_reload_clicked(sender: int, app_data: None, user_data: AppState) -> None:
         user_data.repo.rescan()
         update_slider_range(user_data)
-        show_image_at_current_index(user_data, on_image_loaded=redraw_area_overlays)
+        show_image_at_current_index(user_data, on_image_loaded=on_image_loaded_callback)
 
     def on_mode_button_clicked(
         sender: int, app_data: None, user_data: AppState
@@ -73,6 +80,9 @@ def build_ui(app_state: AppState) -> None:
                         app_state,
                         f"Selected color at ({img_coords[0]}, {img_coords[1]}): RGB{color}",
                     )
+                    # Run analysis if analysis mode is enabled
+                    if app_state.analysis_mode_enabled:
+                        run_analysis(app_state)
 
     def on_mouse_down(sender: int, app_data: None) -> None:
         """Handle mouse down for starting area creation drag."""
@@ -167,6 +177,27 @@ def build_ui(app_state: AppState) -> None:
 
         app_state.drag_start = None
 
+    def on_analysis_toggle(sender: int, app_data: bool) -> None:
+        """Handle analysis mode checkbox toggle."""
+        app_state.analysis_mode_enabled = app_data
+        if app_data:
+            update_status(app_state, "Analysis mode enabled - detecting marks...")
+            run_analysis(app_state)
+            if app_state.selected_color is None:
+                update_status(
+                    app_state,
+                    "Analysis mode enabled - click on image to select a color",
+                )
+            else:
+                mark_count = sum(app_state.area_mark_counts.values())
+                update_status(
+                    app_state,
+                    f"Analysis: found marks, {mark_count} in named areas",
+                )
+        else:
+            update_status(app_state, "Analysis mode disabled")
+            run_analysis(app_state)  # This will clear overlays
+
     with dpg.window(label="Image Viewer", tag="main_window", width=900, height=700):
         dpg.add_text("", tag=app_state.status_text_tag)
 
@@ -229,21 +260,25 @@ def build_ui(app_state: AppState) -> None:
                     tag=app_state.mode_button_tag,
                 )
 
-    # Configuration / Named Areas window
-    with dpg.window(
-        label="Named Areas", tag="config_window", pos=(920, 20), width=350, height=400
-    ):
-        dpg.add_text("Named Areas:")
-        dpg.add_text("(Click 'Create Area' then drag on image)")
-        dpg.add_separator()
+                dpg.add_separator()
+                dpg.add_text("Named Areas:")
+                dpg.add_text("(Click 'Create Area' then drag on image)")
+                dpg.add_separator()
 
-        # Areas list container
-        with dpg.child_window(tag=app_state.areas_list_tag, height=250, border=True):
-            dpg.add_text("No areas defined")
+                # Areas list container
+                with dpg.child_window(
+                    tag=app_state.areas_list_tag, height=250, border=True
+                ):
+                    dpg.add_text("No areas defined")
 
-        dpg.add_separator()
-        dpg.add_text("Configuration:")
-        dpg.add_checkbox(label="Enable zoom & pan (future)", enabled=False)
+                dpg.add_separator()
+                dpg.add_text("Analysis:")
+                dpg.add_checkbox(
+                    label="Enable Analysis Mode",
+                    callback=on_analysis_toggle,
+                    tag=app_state.analysis_checkbox_tag,
+                    default_value=app_state.analysis_mode_enabled,
+                )
 
     # Global mouse handlers for color picking and area creation
     with dpg.handler_registry():
@@ -260,7 +295,7 @@ def build_ui(app_state: AppState) -> None:
 
     # Initialize slider state and first image
     update_slider_range(app_state)
-    show_image_at_current_index(app_state, on_image_loaded=redraw_area_overlays)
+    show_image_at_current_index(app_state, on_image_loaded=on_image_loaded_callback)
 
 
 def run() -> None:

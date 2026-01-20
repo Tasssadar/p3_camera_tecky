@@ -66,22 +66,44 @@ def update_areas_list(app_state: AppState) -> None:
         return
 
     for i, area in enumerate(app_state.named_areas):
-        with dpg.group(horizontal=True, parent=app_state.areas_list_tag):
+        with dpg.group(horizontal=False, parent=app_state.areas_list_tag):
+            with dpg.group(horizontal=True):
+                dpg.add_text(f"{area.name}")
+
+                def make_delete_callback(index: int) -> None:
+                    def delete_area(sender: int, app_data: None) -> None:
+                        # Import here to avoid circular imports
+                        from analysis import run_analysis
+
+                        if 0 <= index < len(app_state.named_areas):
+                            deleted = app_state.named_areas.pop(index)
+                            redraw_area_overlays(app_state)
+                            # Run analysis if enabled to update counts
+                            if app_state.analysis_mode_enabled:
+                                run_analysis(app_state)
+                            else:
+                                update_areas_list(app_state)
+                            update_status(app_state, f"Deleted area '{deleted.name}'")
+
+                    return delete_area
+
+                dpg.add_button(label="X", callback=make_delete_callback(i), width=25)
+
+            # Show coordinates
             dpg.add_text(
-                f"{area.name}: ({area.x}, {area.y}) {area.width}x{area.height}"
+                f"  ({area.x}, {area.y}) {area.width}x{area.height}",
+                color=(150, 150, 150, 255),
             )
 
-            def make_delete_callback(index: int) -> None:
-                def delete_area(sender: int, app_data: None) -> None:
-                    if 0 <= index < len(app_state.named_areas):
-                        deleted = app_state.named_areas.pop(index)
-                        redraw_area_overlays(app_state)
-                        update_areas_list(app_state)
-                        update_status(app_state, f"Deleted area '{deleted.name}'")
+            # Show mark count if analysis mode is enabled
+            if app_state.analysis_mode_enabled:
+                count = app_state.area_mark_counts.get(area.name, 0)
+                dpg.add_text(
+                    f"  Marks: {count}",
+                    color=(255, 255, 0, 255),  # Yellow to stand out
+                )
 
-                return delete_area
-
-            dpg.add_button(label="X", callback=make_delete_callback(i), width=25)
+            dpg.add_separator()
 
 
 def show_area_name_popup(
@@ -98,6 +120,9 @@ def show_area_name_popup(
         dpg.delete_item(popup_tag)
 
     def on_confirm(sender: int, app_data: None) -> None:
+        # Import here to avoid circular imports
+        from analysis import run_analysis
+
         name = dpg.get_value(input_tag).strip()
         if not name:
             name = f"Area {len(app_state.named_areas) + 1}"
@@ -108,7 +133,13 @@ def show_area_name_popup(
 
         # Redraw overlays and update UI
         redraw_area_overlays(app_state)
-        update_areas_list(app_state)
+
+        # Run analysis if enabled (will also update areas list with counts)
+        if app_state.analysis_mode_enabled:
+            run_analysis(app_state)
+        else:
+            update_areas_list(app_state)
+
         update_status(
             app_state, f"Created area '{name}' at ({x}, {y}) size {width}x{height}"
         )
