@@ -284,3 +284,79 @@ def clear_analysis_overlays(app_state: AppState) -> None:
         if dpg.does_item_exist(tag):
             dpg.delete_item(tag)
     app_state.analysis_overlay_tags.clear()
+
+
+def run_batch_analysis(
+    app_state: AppState,
+    progress_callback: callable | None = None,
+) -> None:
+    """Run batch analysis on all images with sampling.
+
+    This function iterates through all images (with the configured sampling rate),
+    detects colored marks, and counts marks per named area at each timestamp.
+
+    Args:
+        app_state: The application state.
+        progress_callback: Optional callback(current, total) for progress updates.
+    """
+    from models import BatchAnalysisResult, IMAGES_PER_SECOND
+
+    # Check prerequisites
+    if app_state.selected_color is None:
+        return
+
+    if not app_state.named_areas:
+        return
+
+    paths = app_state.repo.get_paths()
+    if not paths:
+        return
+
+    sampling_rate = max(1, min(100, app_state.batch_sampling_rate))
+
+    # Initialize result storage
+    timestamps: list[float] = []
+    area_counts: dict[str, list[int]] = {area.name: [] for area in app_state.named_areas}
+
+    # Get indices to process based on sampling
+    indices_to_process = list(range(0, len(paths), sampling_rate))
+    total = len(indices_to_process)
+
+    for progress_idx, image_index in enumerate(indices_to_process):
+        # Report progress
+        if progress_callback is not None:
+            progress_callback(progress_idx + 1, total)
+
+        # Calculate timestamp
+        timestamp = image_index / IMAGES_PER_SECOND
+        timestamps.append(timestamp)
+
+        # Load image
+        image_path = paths[image_index]
+        image_bgr = cv2.imread(str(image_path))
+
+        if image_bgr is None:
+            # If image fails to load, record zeros
+            for area_name in area_counts:
+                area_counts[area_name].append(0)
+            continue
+
+        # Detect marks
+        marks = detect_colored_marks(
+            image_bgr,
+            app_state.selected_color,
+            tolerance=app_state.color_tolerance,
+        )
+
+        # Count marks in areas
+        counts = count_marks_in_areas(marks, app_state.named_areas)
+
+        # Store counts for each area
+        for area in app_state.named_areas:
+            area_counts[area.name].append(counts.get(area.name, 0))
+
+    # Store result
+    app_state.batch_result = BatchAnalysisResult(
+        timestamps=timestamps,
+        area_counts=area_counts,
+    )

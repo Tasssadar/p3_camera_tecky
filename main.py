@@ -5,7 +5,7 @@ import sys
 
 import dearpygui.dearpygui as dpg
 
-from analysis import run_analysis
+from analysis import run_analysis, run_batch_analysis
 from image_repository import ImageRepository
 from models import AppState
 from named_areas import (
@@ -198,6 +198,123 @@ def build_ui(app_state: AppState) -> None:
             update_status(app_state, "Analysis mode disabled")
             run_analysis(app_state)  # This will clear overlays
 
+    def on_sampling_rate_change(sender: int, app_data: int) -> None:
+        """Handle sampling rate input change."""
+        app_state.batch_sampling_rate = max(1, min(100, app_data))
+
+    def on_batch_analyze_clicked(sender: int, app_data: None) -> None:
+        """Handle batch analysis button click."""
+        # Validate prerequisites
+        if app_state.selected_color is None:
+            update_status(app_state, "Please select a color first (click on image)")
+            return
+
+        if not app_state.named_areas:
+            update_status(app_state, "Please create at least one named area first")
+            return
+
+        if app_state.repo.count() == 0:
+            update_status(app_state, "No images found")
+            return
+
+        # Disable button during analysis
+        dpg.configure_item(app_state.batch_analyze_button_tag, enabled=False)
+        dpg.configure_item(
+            app_state.batch_analyze_button_tag, label="Analyzing..."
+        )
+
+        def progress_callback(current: int, total: int) -> None:
+            update_status(app_state, f"Batch analysis: {current}/{total} images...")
+            # Force UI update
+            dpg.render_dearpygui_frame()
+
+        # Run batch analysis
+        run_batch_analysis(app_state, progress_callback=progress_callback)
+
+        # Re-enable button
+        dpg.configure_item(app_state.batch_analyze_button_tag, enabled=True)
+        dpg.configure_item(
+            app_state.batch_analyze_button_tag, label="Analyze Whole Batch"
+        )
+
+        if app_state.batch_result is not None:
+            update_status(
+                app_state,
+                f"Batch analysis complete: {len(app_state.batch_result.timestamps)} samples",
+            )
+            show_batch_results_chart(app_state)
+        else:
+            update_status(app_state, "Batch analysis failed")
+
+    def show_batch_results_chart(state: AppState) -> None:
+        """Show or update the batch results chart window."""
+        if state.batch_result is None:
+            return
+
+        # Delete existing chart window if it exists
+        if dpg.does_item_exist(state.batch_chart_window_tag):
+            dpg.delete_item(state.batch_chart_window_tag)
+
+        # Colors for different areas (matching named_areas.py)
+        colors = [
+            (255, 0, 0),      # Red
+            (0, 0, 255),      # Blue
+            (255, 165, 0),    # Orange
+            (128, 0, 128),    # Purple
+            (0, 128, 128),    # Teal
+        ]
+
+        with dpg.window(
+            label="Batch Analysis Results",
+            tag=state.batch_chart_window_tag,
+            width=800,
+            height=500,
+            pos=(200, 100),
+        ):
+            # Create plot
+            with dpg.plot(
+                label="Marks Over Time",
+                height=-1,
+                width=-1,
+                tag=state.batch_plot_tag,
+            ):
+                # Add legend
+                dpg.add_plot_legend()
+
+                # Add axes
+                dpg.add_plot_axis(dpg.mvXAxis, label="Time (seconds)", tag="x_axis")
+                dpg.add_plot_axis(dpg.mvYAxis, label="Number of Marks", tag="y_axis")
+
+                # Add line series for each named area
+                timestamps = state.batch_result.timestamps
+                for i, area in enumerate(state.named_areas):
+                    area_name = area.name
+                    if area_name in state.batch_result.area_counts:
+                        counts = state.batch_result.area_counts[area_name]
+                        color = colors[i % len(colors)]
+                        dpg.add_line_series(
+                            timestamps,
+                            counts,
+                            label=area_name,
+                            parent="y_axis",
+                        )
+                        # Set series color
+                        dpg.bind_item_theme(
+                            dpg.last_item(),
+                            create_line_theme(color),
+                        )
+
+    def create_line_theme(color: tuple[int, int, int]) -> int:
+        """Create a theme for a line series with the given color."""
+        with dpg.theme() as theme:
+            with dpg.theme_component(dpg.mvLineSeries):
+                dpg.add_theme_color(
+                    dpg.mvPlotCol_Line,
+                    (color[0], color[1], color[2], 255),
+                    category=dpg.mvThemeCat_Plots,
+                )
+        return theme
+
     with dpg.window(label="Image Viewer", tag="main_window", width=900, height=700):
         dpg.add_text("", tag=app_state.status_text_tag)
 
@@ -278,6 +395,27 @@ def build_ui(app_state: AppState) -> None:
                     callback=on_analysis_toggle,
                     tag=app_state.analysis_checkbox_tag,
                     default_value=app_state.analysis_mode_enabled,
+                )
+
+                # Batch analysis controls
+                dpg.add_separator()
+                dpg.add_text("Batch Analysis:")
+                dpg.add_input_int(
+                    label="Sampling (1-100)",
+                    default_value=app_state.batch_sampling_rate,
+                    min_value=1,
+                    max_value=100,
+                    min_clamped=True,
+                    max_clamped=True,
+                    callback=on_sampling_rate_change,
+                    tag=app_state.batch_sampling_input_tag,
+                    width=100,
+                )
+                dpg.add_text("(e.g., 5 = every 5th image)", color=(150, 150, 150))
+                dpg.add_button(
+                    label="Analyze Whole Batch",
+                    callback=on_batch_analyze_clicked,
+                    tag=app_state.batch_analyze_button_tag,
                 )
 
     # Global mouse handlers for color picking and area creation

@@ -6,6 +6,8 @@ import numpy as np
 
 from image_repository import ImageRepository
 
+IMAGES_PER_SECOND = 25
+
 
 @dataclass
 class NamedArea:
@@ -16,6 +18,14 @@ class NamedArea:
     y: int  # top-left y in image coords
     width: int
     height: int
+
+
+@dataclass
+class BatchAnalysisResult:
+    """Results from batch analysis of all images."""
+
+    timestamps: list[float]  # image_index / IMAGES_PER_SECOND
+    area_counts: dict[str, list[int]]  # area_name -> counts at each timestamp
 
 
 @dataclass
@@ -48,3 +58,10 @@ class AppState:
     analysis_overlay_tags: list[str] = field(default_factory=list)
     area_mark_counts: dict[str, int] = field(default_factory=dict)
     color_tolerance: int = 30  # HSV tolerance for color matching
+    # Batch analysis state
+    batch_result: BatchAnalysisResult | None = None
+    batch_sampling_rate: int = 5
+    batch_sampling_input_tag: str = "batch_sampling_input"
+    batch_analyze_button_tag: str = "batch_analyze_button"
+    batch_chart_window_tag: str = "batch_chart_window"
+    batch_plot_tag: str = "batch_plot"
