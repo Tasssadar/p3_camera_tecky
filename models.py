@@ -1,0 +1,44 @@
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+import numpy as np
+
+from image_repository import ImageRepository
+
+
+@dataclass
+class NamedArea:
+    """A named rectangular area on the image for analysis."""
+
+    name: str
+    x: int  # top-left x in image coords
+    y: int  # top-left y in image coords
+    width: int
+    height: int
+
+
+@dataclass
+class AppState:
+    repo: ImageRepository
+    texture_tag: str
+    image_drawlist_tag: str
+    image_draw_tag: str
+    slider_tag: str
+    filename_text_tag: str
+    status_text_tag: str
+    # Color picker state
+    selected_color: tuple[int, int, int] | None = None
+    current_image_data: np.ndarray | None = None
+    current_image_width: int = 0
+    current_image_height: int = 0
+    color_swatch_tag: str = "color_swatch"
+    color_text_tag: str = "color_text"
+    # Named areas state
+    named_areas: list[NamedArea] = field(default_factory=list)
+    interaction_mode: str = "view"  # "view" or "create_area"
+    drag_start: tuple[float, float] | None = None
+    mode_button_tag: str = "mode_button"
+    preview_rect_tag: str = "preview_rect"
+    areas_list_tag: str = "areas_list"
+    area_overlay_tags: list[str] = field(default_factory=list)
