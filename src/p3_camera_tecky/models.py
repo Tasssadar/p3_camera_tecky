@@ -12,7 +12,7 @@ from .image_repository import ImageRepository
 IMAGES_PER_SECOND = 25
 
 
-@dataclass
+@dataclass(slots=True)
 class NamedArea:
     """A named rectangular area on the image for analysis."""
 
@@ -42,7 +42,7 @@ class SettingsData(TypedDict, total=False):
     current_index: int
 
 
-@dataclass
+@dataclass(slots=True)
 class BatchAnalysisResult:
     """Results from batch analysis of all images."""
 
@@ -50,7 +50,7 @@ class BatchAnalysisResult:
     area_counts: dict[str, list[int]]  # area_name -> counts at each timestamp
 
 
-@dataclass
+@dataclass(slots=True)
 class AppState:
     repo: ImageRepository
     texture_tag: str
@@ -59,6 +59,7 @@ class AppState:
     slider_tag: str
     filename_text_tag: str
     status_text_tag: str
+    timestamp_text_tag: str = "timestamp_text"
     # Color picker state
     selected_color: tuple[int, int, int] | None = (163, 163, 163)
     current_image_data: np.ndarray | None = None

@@ -377,6 +377,7 @@ def build_ui(app_state: AppState) -> None:
                     tag=app_state.slider_tag,
                     user_data=app_state,
                 )
+                dpg.add_text("", tag=app_state.timestamp_text_tag)
                 dpg.add_spacer(height=5)
                 dpg.add_text("Filename:")
                 dpg.add_text("", tag=app_state.filename_text_tag)

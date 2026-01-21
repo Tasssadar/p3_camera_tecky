@@ -5,7 +5,7 @@ from collections.abc import Callable
 import cv2
 import dearpygui.dearpygui as dpg  # type: ignore
 
-from .models import AppState
+from .models import AppState, IMAGES_PER_SECOND
 
 
 def update_status(app_state: AppState, message: str) -> None:
@@ -20,6 +20,16 @@ def update_filename_label(app_state: AppState) -> None:
         dpg.set_value(app_state.filename_text_tag, "No image selected")
         return
     dpg.set_value(app_state.filename_text_tag, f"{current_path.name}")
+
+
+def update_timestamp_label(app_state: AppState) -> None:
+    """Update the timestamp label based on the current image index."""
+    if app_state.repo.count() == 0:
+        dpg.set_value(app_state.timestamp_text_tag, "Timestamp: n/a")
+        return
+    current_index = app_state.repo.get_current_index()
+    timestamp = current_index / IMAGES_PER_SECOND
+    dpg.set_value(app_state.timestamp_text_tag, f"Timestamp: {timestamp:.2f} s")
 
 
 def update_slider_range(app_state: AppState) -> None:
@@ -122,6 +132,7 @@ def show_image_at_current_index(
     if path is None:
         update_status(app_state, "No images found in 'imgs' directory.")
         update_filename_label(app_state)
+        update_timestamp_label(app_state)
         app_state.current_image_data = None
         app_state.current_image_width = 0
         app_state.current_image_height = 0
@@ -150,3 +161,4 @@ def show_image_at_current_index(
         f"Showing image {app_state.repo.get_current_index() + 1} of {app_state.repo.count()}",
     )
     update_filename_label(app_state)
+    update_timestamp_label(app_state)
