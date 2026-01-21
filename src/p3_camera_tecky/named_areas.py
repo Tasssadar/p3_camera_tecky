@@ -3,9 +3,9 @@ from __future__ import annotations
 from typing import Callable
 import dearpygui.dearpygui as dpg  # type: ignore
 
-from models import AppState, NamedArea
-from settings_io import schedule_settings_save
-from ui_helpers import update_status
+from .models import AppState, NamedArea
+from .settings_io import schedule_settings_save
+from .ui_helpers import update_status
 
 
 def redraw_area_overlays(app_state: AppState) -> None:
@@ -75,7 +75,7 @@ def update_areas_list(app_state: AppState) -> None:
                 def make_delete_callback(index: int) -> Callable[[int, None], None]:
                     def delete_area(sender: int, app_data: None) -> None:
                         # Import here to avoid circular imports
-                        from analysis import run_analysis
+                        from .analysis import run_analysis
 
                         if 0 <= index < len(app_state.named_areas):
                             deleted = app_state.named_areas.pop(index)
@@ -124,7 +124,7 @@ def show_area_name_popup(
 
     def on_confirm(sender: int, app_data: None) -> None:
         # Import here to avoid circular imports
-        from analysis import run_analysis
+        from .analysis import run_analysis
 
         name = dpg.get_value(input_tag).strip()
         if not name:

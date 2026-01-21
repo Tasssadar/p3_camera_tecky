@@ -4,22 +4,23 @@ from pathlib import Path
 import sys
 
 import dearpygui.dearpygui as dpg  # type: ignore
+import os
 
-from analysis import run_analysis, run_batch_analysis
-from image_repository import ImageRepository
-from models import AppState
-from named_areas import (
+from .analysis import run_analysis, run_batch_analysis
+from .image_repository import ImageRepository
+from .models import AppState
+from .named_areas import (
     redraw_area_overlays,
     show_area_name_popup,
     update_areas_list,
 )
-from settings_io import (
+from .settings_io import (
     apply_settings_to_state,
     get_settings_path,
     load_settings,
     schedule_settings_save,
 )
-from ui_helpers import (
+from .ui_helpers import (
     screen_to_image_coords,
     sample_color_at,
     show_image_at_current_index,
@@ -498,7 +499,7 @@ def build_ui(app_state: AppState) -> None:
 
 def run() -> None:
     """Application entry point that sets up and runs the Dear PyGui app."""
-    base_dir = Path(__file__).resolve().parent
+    base_dir = Path(os.getcwd())
     imgs_dir = base_dir / "imgs"
     settings_path = get_settings_path(base_dir)
 

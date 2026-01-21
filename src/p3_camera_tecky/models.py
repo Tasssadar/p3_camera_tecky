@@ -7,7 +7,7 @@ from typing import TypedDict
 
 import numpy as np
 
-from image_repository import ImageRepository
+from .image_repository import ImageRepository
 
 IMAGES_PER_SECOND = 25
 

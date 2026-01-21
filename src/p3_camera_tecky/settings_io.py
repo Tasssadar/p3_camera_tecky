@@ -4,7 +4,7 @@ from pathlib import Path
 import json
 from typing import Any
 
-from models import AppState, NamedArea, NamedAreaData, SettingsData
+from .models import AppState, NamedArea, NamedAreaData, SettingsData
 
 
 def get_settings_path(base_dir: Path) -> Path:
@@ -60,9 +60,7 @@ def _parse_named_areas(value: Any) -> list[NamedArea]:
         h_val = _clamp_int(height, 1, 10**9)
         if x_val is None or y_val is None or w_val is None or h_val is None:
             continue
-        areas.append(
-            NamedArea(name=name, x=x_val, y=y_val, width=w_val, height=h_val)
-        )
+        areas.append(NamedArea(name=name, x=x_val, y=y_val, width=w_val, height=h_val))
     return areas
 
 

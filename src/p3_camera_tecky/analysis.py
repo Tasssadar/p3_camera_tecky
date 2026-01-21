@@ -14,7 +14,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 import os
 
 if TYPE_CHECKING:
-    from models import AppState, NamedArea
+    from .models import AppState, NamedArea
 
 
 @dataclass
@@ -246,7 +246,7 @@ def run_analysis(app_state: AppState) -> None:
         app_state: The application state.
     """
     # Import here to avoid circular imports
-    from named_areas import update_areas_list
+    from .named_areas import update_areas_list
 
     # Clear previous analysis results
     clear_analysis_overlays(app_state)
@@ -306,6 +306,8 @@ def _load_and_detect(
         # If image fails to load, record zeros
         return (image_index, None)
 
+    assert app_state.selected_color
+
     # Detect marks
     marks = detect_colored_marks(
         image_bgr,
@@ -330,7 +332,7 @@ def run_batch_analysis(
         app_state: The application state.
         progress_callback: Optional callback(current, total) for progress updates.
     """
-    from models import BatchAnalysisResult, IMAGES_PER_SECOND
+    from .models import BatchAnalysisResult, IMAGES_PER_SECOND
 
     # Check prerequisites
     if app_state.selected_color is None:
@@ -378,6 +380,11 @@ def run_batch_analysis(
             # Calculate timestamp
             timestamp = image_index / IMAGES_PER_SECOND
             timestamps.append(timestamp)
+
+            if marks is None:
+                for area_name in area_counts:
+                    area_counts[area_name].append(0)
+                continue
 
             # Count marks in areas
             counts = count_marks_in_areas(marks, app_state.named_areas)

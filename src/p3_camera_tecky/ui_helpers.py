@@ -5,7 +5,7 @@ from collections.abc import Callable
 import cv2
 import dearpygui.dearpygui as dpg  # type: ignore
 
-from models import AppState
+from .models import AppState
 
 
 def update_status(app_state: AppState, message: str) -> None:
