@@ -11,6 +11,13 @@ from models import AppState
 from named_areas import (
     redraw_area_overlays,
     show_area_name_popup,
+    update_areas_list,
+)
+from settings_io import (
+    apply_settings_to_state,
+    get_settings_path,
+    load_settings,
+    schedule_settings_save,
 )
 from ui_helpers import (
     screen_to_image_coords,
@@ -34,6 +41,7 @@ def build_ui(app_state: AppState) -> None:
     def on_slider_change(sender: int, app_data: int, user_data: AppState) -> None:
         user_data.repo.set_index(int(app_data))
         show_image_at_current_index(user_data, on_image_loaded=on_image_loaded_callback)
+        schedule_settings_save(user_data)
 
     def on_reload_clicked(sender: int, app_data: None, user_data: AppState) -> None:
         user_data.repo.rescan()
@@ -76,6 +84,7 @@ def build_ui(app_state: AppState) -> None:
                 if color is not None:
                     app_state.selected_color = color
                     update_color_display(app_state)
+                    schedule_settings_save(app_state)
                     update_status(
                         app_state,
                         f"Selected color at ({img_coords[0]}, {img_coords[1]}): RGB{color}",
@@ -180,6 +189,7 @@ def build_ui(app_state: AppState) -> None:
     def on_analysis_toggle(sender: int, app_data: bool) -> None:
         """Handle analysis mode checkbox toggle."""
         app_state.analysis_mode_enabled = app_data
+        schedule_settings_save(app_state)
         if app_data:
             update_status(app_state, "Analysis mode enabled - detecting marks...")
             run_analysis(app_state)
@@ -201,21 +211,25 @@ def build_ui(app_state: AppState) -> None:
     def on_tolerance_change(sender: int, app_data: int) -> None:
         """Handle tolerance input change."""
         app_state.color_tolerance = max(1, min(100, int(app_data)))
+        schedule_settings_save(app_state)
         run_analysis(app_state)
 
     def on_min_area_change(sender: int, app_data: int) -> None:
         """Handle min area input change."""
         app_state.min_area = max(10, min(5000, int(app_data)))
+        schedule_settings_save(app_state)
         run_analysis(app_state)
 
     def on_min_circularity_change(sender: int, app_data: float) -> None:
         """Handle min circularity input change."""
         app_state.min_circularity = max(0.0, min(1.0, float(app_data)))
+        schedule_settings_save(app_state)
         run_analysis(app_state)
 
     def on_sampling_rate_change(sender: int, app_data: int) -> None:
         """Handle sampling rate input change."""
         app_state.batch_sampling_rate = max(1, min(100, app_data))
+        schedule_settings_save(app_state)
 
     def on_batch_analyze_clicked(sender: int, app_data: None) -> None:
         """Handle batch analysis button click."""
@@ -238,8 +252,6 @@ def build_ui(app_state: AppState) -> None:
 
         def progress_callback(current: int, total: int) -> None:
             update_status(app_state, f"Batch analysis: {current}/{total} images...")
-            # Force UI update
-            dpg.render_dearpygui_frame()
 
         # Run batch analysis
         run_batch_analysis(app_state, progress_callback=progress_callback)
@@ -357,6 +369,7 @@ def build_ui(app_state: AppState) -> None:
                 dpg.add_slider_int(
                     label="",
                     min_value=0,
+                    width=550,
                     max_value=max(0, app_state.repo.count() - 1),
                     default_value=app_state.repo.get_current_index(),
                     callback=on_slider_change,
@@ -487,12 +500,28 @@ def run() -> None:
     """Application entry point that sets up and runs the Dear PyGui app."""
     base_dir = Path(__file__).resolve().parent
     imgs_dir = base_dir / "imgs"
+    settings_path = get_settings_path(base_dir)
 
     repo = ImageRepository(imgs_dir)
 
     dpg.create_context()
 
     texture_tag = "image_texture"
+    app_state = AppState(
+        repo=repo,
+        texture_tag=texture_tag,
+        image_drawlist_tag="image_drawlist",
+        image_draw_tag="image_draw",
+        slider_tag="image_slider",
+        filename_text_tag="filename_text",
+        status_text_tag="status_text",
+        settings_path=settings_path,
+    )
+
+    settings = load_settings(settings_path)
+    if settings is not None:
+        apply_settings_to_state(app_state, settings)
+
     with dpg.texture_registry():
         path = repo.get_current_path()
         if path is None:
@@ -503,19 +532,11 @@ def run() -> None:
 
         dpg.add_dynamic_texture(width, height, pixel_data, tag=texture_tag)
 
-    app_state = AppState(
-        repo=repo,
-        texture_tag=texture_tag,
-        image_drawlist_tag="image_drawlist",
-        image_draw_tag="image_draw",
-        slider_tag="image_slider",
-        filename_text_tag="filename_text",
-        status_text_tag="status_text",
-    )
-
     build_ui(app_state)
+    update_color_display(app_state)
+    update_areas_list(app_state)
 
-    dpg.create_viewport(title="P3 Camera Tecky - Image Viewer", width=1200, height=800)
+    dpg.create_viewport(title="P3 Camera Tecky - Image Viewer", width=1400, height=900)
     dpg.setup_dearpygui()
     dpg.show_viewport()
     dpg.set_primary_window("main_window", True)

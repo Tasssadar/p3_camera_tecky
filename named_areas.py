@@ -4,6 +4,7 @@ from typing import Callable
 import dearpygui.dearpygui as dpg  # type: ignore
 
 from models import AppState, NamedArea
+from settings_io import schedule_settings_save
 from ui_helpers import update_status
 
 
@@ -84,6 +85,7 @@ def update_areas_list(app_state: AppState) -> None:
                                 run_analysis(app_state)
                             else:
                                 update_areas_list(app_state)
+                            schedule_settings_save(app_state)
                             update_status(app_state, f"Deleted area '{deleted.name}'")
 
                     return delete_area
@@ -141,6 +143,7 @@ def show_area_name_popup(
         else:
             update_areas_list(app_state)
 
+        schedule_settings_save(app_state)
         update_status(
             app_state, f"Created area '{name}' at ({x}, {y}) size {width}x{height}"
         )

@@ -5,10 +5,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 from typing import Callable
-
+import time
 import cv2
 import dearpygui.dearpygui as dpg  # type: ignore
 import numpy as np
+from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor, as_completed
+import os
 
 if TYPE_CHECKING:
     from models import AppState, NamedArea
@@ -82,7 +85,11 @@ def detect_colored_marks(
     if h < h_tolerance:
         # Also include high hue values
         lower2 = np.array(
-            [180 - (h_tolerance - h), max(0, s - s_tolerance), max(0, v - v_tolerance)],
+            [
+                180 - (h_tolerance - int(h)),
+                max(0, int(s) - s_tolerance),
+                max(0, int(v) - v_tolerance),
+            ],
             dtype=np.int64,
         )
         upper2 = np.array(
@@ -289,6 +296,27 @@ def clear_analysis_overlays(app_state: AppState) -> None:
     app_state.analysis_overlay_tags.clear()
 
 
+def _load_and_detect(
+    app_state: AppState, image_index: int, image_path: Path
+) -> tuple[int, list[DetectedMark] | None]:
+    # Load image
+    image_bgr = cv2.imread(str(image_path))
+
+    if image_bgr is None:
+        # If image fails to load, record zeros
+        return (image_index, None)
+
+    # Detect marks
+    marks = detect_colored_marks(
+        image_bgr,
+        app_state.selected_color,
+        tolerance=app_state.color_tolerance,
+        min_area=app_state.min_area,
+        min_circularity=app_state.min_circularity,
+    )
+    return (image_index, marks)
+
+
 def run_batch_analysis(
     app_state: AppState,
     progress_callback: Callable[[int, int], None] | None = None,
@@ -327,40 +355,36 @@ def run_batch_analysis(
     indices_to_process = list(range(0, len(paths), sampling_rate))
     total = len(indices_to_process)
 
-    for progress_idx, image_index in enumerate(indices_to_process):
-        # Report progress
-        if progress_callback is not None:
-            progress_callback(progress_idx + 1, total)
+    last_progress_time = 0.0
 
-        # Calculate timestamp
-        timestamp = image_index / IMAGES_PER_SECOND
-        timestamps.append(timestamp)
+    with ThreadPoolExecutor(max_workers=os.process_cpu_count()) as executor:
+        futures = [
+            executor.submit(_load_and_detect, app_state, i, paths[i])
+            for i in indices_to_process
+        ]
 
-        # Load image
-        image_path = paths[image_index]
-        image_bgr = cv2.imread(str(image_path))
+        progress_idx = 0
+        for fut in as_completed(futures):
+            image_index, marks = fut.result()
+            progress_idx += 1
 
-        if image_bgr is None:
-            # If image fails to load, record zeros
-            for area_name in area_counts:
-                area_counts[area_name].append(0)
-            continue
+            # Report progress
+            now = time.monotonic()
+            if now - last_progress_time > 0.3:
+                last_progress_time = now
+                if progress_callback is not None:
+                    progress_callback(progress_idx, total)
 
-        # Detect marks
-        marks = detect_colored_marks(
-            image_bgr,
-            app_state.selected_color,
-            tolerance=app_state.color_tolerance,
-            min_area=app_state.min_area,
-            min_circularity=app_state.min_circularity,
-        )
+            # Calculate timestamp
+            timestamp = image_index / IMAGES_PER_SECOND
+            timestamps.append(timestamp)
 
-        # Count marks in areas
-        counts = count_marks_in_areas(marks, app_state.named_areas)
+            # Count marks in areas
+            counts = count_marks_in_areas(marks, app_state.named_areas)
 
-        # Store counts for each area
-        for area in app_state.named_areas:
-            area_counts[area.name].append(counts.get(area.name, 0))
+            # Store counts for each area
+            for area in app_state.named_areas:
+                area_counts[area.name].append(counts.get(area.name, 0))
 
     # Store result
     app_state.batch_result = BatchAnalysisResult(

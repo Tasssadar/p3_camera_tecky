@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from pathlib import Path
+from threading import Timer
+from typing import TypedDict
 
 import numpy as np
 
@@ -18,6 +21,25 @@ class NamedArea:
     y: int  # top-left y in image coords
     width: int
     height: int
+
+
+class NamedAreaData(TypedDict):
+    name: str
+    x: int
+    y: int
+    width: int
+    height: int
+
+
+class SettingsData(TypedDict, total=False):
+    selected_color: list[int] | None
+    analysis_mode_enabled: bool
+    color_tolerance: int
+    min_area: int
+    min_circularity: float
+    batch_sampling_rate: int
+    named_areas: list[NamedAreaData]
+    current_index: int
 
 
 @dataclass
@@ -70,3 +92,6 @@ class AppState:
     batch_analyze_button_tag: str = "batch_analyze_button"
     batch_chart_window_tag: str = "batch_chart_window"
     batch_plot_tag: str = "batch_plot"
+    # Settings persistence
+    settings_path: Path | None = None
+    settings_save_timer: Timer | None = None
