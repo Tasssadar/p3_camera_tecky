@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
+from typing import Callable
 
 import cv2
-import dearpygui.dearpygui as dpg
+import dearpygui.dearpygui as dpg  # type: ignore
 import numpy as np
 
 if TYPE_CHECKING:
@@ -262,6 +263,8 @@ def run_analysis(app_state: AppState) -> None:
         app_state.current_image_data,
         app_state.selected_color,
         tolerance=app_state.color_tolerance,
+        min_area=app_state.min_area,
+        min_circularity=app_state.min_circularity,
     )
 
     # Draw overlays
@@ -288,7 +291,7 @@ def clear_analysis_overlays(app_state: AppState) -> None:
 
 def run_batch_analysis(
     app_state: AppState,
-    progress_callback: callable | None = None,
+    progress_callback: Callable[[int, int], None] | None = None,
 ) -> None:
     """Run batch analysis on all images with sampling.
 
@@ -316,7 +319,9 @@ def run_batch_analysis(
 
     # Initialize result storage
     timestamps: list[float] = []
-    area_counts: dict[str, list[int]] = {area.name: [] for area in app_state.named_areas}
+    area_counts: dict[str, list[int]] = {
+        area.name: [] for area in app_state.named_areas
+    }
 
     # Get indices to process based on sampling
     indices_to_process = list(range(0, len(paths), sampling_rate))
@@ -346,6 +351,8 @@ def run_batch_analysis(
             image_bgr,
             app_state.selected_color,
             tolerance=app_state.color_tolerance,
+            min_area=app_state.min_area,
+            min_circularity=app_state.min_circularity,
         )
 
         # Count marks in areas

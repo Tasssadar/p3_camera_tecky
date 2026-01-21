@@ -58,6 +58,11 @@ class AppState:
     analysis_overlay_tags: list[str] = field(default_factory=list)
     area_mark_counts: dict[str, int] = field(default_factory=dict)
     color_tolerance: int = 30  # HSV tolerance for color matching
+    min_area: int = 200  # Minimum contour area for mark detection
+    min_circularity: float = 0.5  # Minimum circularity for mark detection
+    tolerance_input_tag: str = "tolerance_input"
+    min_area_input_tag: str = "min_area_input"
+    min_circularity_input_tag: str = "min_circularity_input"
     # Batch analysis state
     batch_result: BatchAnalysisResult | None = None
     batch_sampling_rate: int = 5

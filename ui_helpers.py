@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 import cv2
-import dearpygui.dearpygui as dpg
+import dearpygui.dearpygui as dpg  # type: ignore
 
 from models import AppState
 

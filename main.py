@@ -3,7 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 import sys
 
-import dearpygui.dearpygui as dpg
+import dearpygui.dearpygui as dpg  # type: ignore
 
 from analysis import run_analysis, run_batch_analysis
 from image_repository import ImageRepository
@@ -198,6 +198,21 @@ def build_ui(app_state: AppState) -> None:
             update_status(app_state, "Analysis mode disabled")
             run_analysis(app_state)  # This will clear overlays
 
+    def on_tolerance_change(sender: int, app_data: int) -> None:
+        """Handle tolerance input change."""
+        app_state.color_tolerance = max(1, min(100, int(app_data)))
+        run_analysis(app_state)
+
+    def on_min_area_change(sender: int, app_data: int) -> None:
+        """Handle min area input change."""
+        app_state.min_area = max(10, min(5000, int(app_data)))
+        run_analysis(app_state)
+
+    def on_min_circularity_change(sender: int, app_data: float) -> None:
+        """Handle min circularity input change."""
+        app_state.min_circularity = max(0.0, min(1.0, float(app_data)))
+        run_analysis(app_state)
+
     def on_sampling_rate_change(sender: int, app_data: int) -> None:
         """Handle sampling rate input change."""
         app_state.batch_sampling_rate = max(1, min(100, app_data))
@@ -219,9 +234,7 @@ def build_ui(app_state: AppState) -> None:
 
         # Disable button during analysis
         dpg.configure_item(app_state.batch_analyze_button_tag, enabled=False)
-        dpg.configure_item(
-            app_state.batch_analyze_button_tag, label="Analyzing..."
-        )
+        dpg.configure_item(app_state.batch_analyze_button_tag, label="Analyzing...")
 
         def progress_callback(current: int, total: int) -> None:
             update_status(app_state, f"Batch analysis: {current}/{total} images...")
@@ -257,11 +270,11 @@ def build_ui(app_state: AppState) -> None:
 
         # Colors for different areas (matching named_areas.py)
         colors = [
-            (255, 0, 0),      # Red
-            (0, 0, 255),      # Blue
-            (255, 165, 0),    # Orange
-            (128, 0, 128),    # Purple
-            (0, 128, 128),    # Teal
+            (255, 0, 0),  # Red
+            (0, 0, 255),  # Blue
+            (255, 165, 0),  # Orange
+            (128, 0, 128),  # Purple
+            (0, 128, 128),  # Teal
         ]
 
         with dpg.window(
@@ -313,7 +326,7 @@ def build_ui(app_state: AppState) -> None:
                     (color[0], color[1], color[2], 255),
                     category=dpg.mvThemeCat_Plots,
                 )
-        return theme
+        return theme  # type: ignore
 
     with dpg.window(label="Image Viewer", tag="main_window", width=900, height=700):
         dpg.add_text("", tag=app_state.status_text_tag)
@@ -395,6 +408,40 @@ def build_ui(app_state: AppState) -> None:
                     callback=on_analysis_toggle,
                     tag=app_state.analysis_checkbox_tag,
                     default_value=app_state.analysis_mode_enabled,
+                )
+                dpg.add_input_int(
+                    label="Tolerance (1-100)",
+                    default_value=app_state.color_tolerance,
+                    min_value=1,
+                    max_value=100,
+                    min_clamped=True,
+                    max_clamped=True,
+                    callback=on_tolerance_change,
+                    tag=app_state.tolerance_input_tag,
+                    width=120,
+                )
+                dpg.add_input_int(
+                    label="Min Area (10-5000)",
+                    default_value=app_state.min_area,
+                    min_value=10,
+                    max_value=5000,
+                    min_clamped=True,
+                    max_clamped=True,
+                    callback=on_min_area_change,
+                    tag=app_state.min_area_input_tag,
+                    width=120,
+                )
+                dpg.add_input_float(
+                    label="Min Circularity (0-1)",
+                    default_value=app_state.min_circularity,
+                    min_value=0.0,
+                    max_value=1.0,
+                    min_clamped=True,
+                    max_clamped=True,
+                    callback=on_min_circularity_change,
+                    tag=app_state.min_circularity_input_tag,
+                    width=120,
+                    format="%.2f",
                 )
 
                 # Batch analysis controls

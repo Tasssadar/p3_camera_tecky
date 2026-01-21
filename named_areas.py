@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-import dearpygui.dearpygui as dpg
+from typing import Callable
+import dearpygui.dearpygui as dpg  # type: ignore
 
 from models import AppState, NamedArea
 from ui_helpers import update_status
@@ -70,7 +71,7 @@ def update_areas_list(app_state: AppState) -> None:
             with dpg.group(horizontal=True):
                 dpg.add_text(f"{area.name}")
 
-                def make_delete_callback(index: int) -> None:
+                def make_delete_callback(index: int) -> Callable[[int, None], None]:
                     def delete_area(sender: int, app_data: None) -> None:
                         # Import here to avoid circular imports
                         from analysis import run_analysis
