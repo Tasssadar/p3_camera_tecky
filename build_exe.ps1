@@ -1,1 +1,1 @@
-uv run pyinstaller --collect-all p3_camera_tecky --hidden-import dearpygui.dearpygui --hidden-import cv2 .\p3_camera_cli.py
+uv run pyinstaller -F -y -w --collect-all p3_camera_tecky --hidden-import dearpygui.dearpygui --hidden-import cv2 .\p3_camera_cli.py

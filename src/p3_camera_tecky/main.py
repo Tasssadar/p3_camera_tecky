@@ -527,16 +527,20 @@ def run() -> None:
     with dpg.texture_registry():
         path = repo.get_current_path()
         if path is None:
-            print("No image found", file=sys.stderr)
-            sys.exit(1)
-
-        width, height, _channels, pixel_data = dpg.load_image(str(path))
+            width = 256
+            height = 256
+            pixel_data = [0] * width * height * 4
+        else:
+            width, height, _channels, pixel_data = dpg.load_image(str(path))
 
         dpg.add_dynamic_texture(width, height, pixel_data, tag=texture_tag)
 
     build_ui(app_state)
     update_color_display(app_state)
     update_areas_list(app_state)
+
+    if repo.get_current_path() is None:
+        update_status(app_state, "No images found")
 
     dpg.create_viewport(title="P3 Camera Tecky - Image Viewer", width=1400, height=900)
     dpg.setup_dearpygui()
